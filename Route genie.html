@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>University Navigator</title>
+    <!-- Leaflet CSS and JS for map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Leaflet Routing Machine for routes -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-color: #121212; /* Dark theme default */
+            --text-color: #ffffff;
+            --container-bg: #1e1e1e;
+            --input-bg: #333333;
+            --border-color: #555555;
+            --button-bg: #007bff;
+            --button-hover: #0056b3;
+        }
+        .light-theme {
+            --bg-color: #f4f4f4;
+            --text-color: #333333;
+            --container-bg: #ffffff;
+            --input-bg: #ffffff;
+            --border-color: #ffffff;
+            --button-bg: #007bff;
+            --button-hover: #0056b3;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background-color: var(--bg-color);
+            background-image: url('srm-campus-bg.jpg');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            color: var(--text-color);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        body::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            z-index: 0;
+            pointer-events: none;
+        }
+        @keyframes movingBackground {
+            0% {
+                background-position: 0% 0%, 0% 0%;
+                opacity: 0.3;
+            }
+            50% {
+                opacity: 0.6;
+            }
+            100% {
+                background-position: 100% 100%, 100% 100%;
+                opacity: 0.3;
+            }
+        }
+        .snowpetal {
+            display: none;
+        }
+        .logo {
+            font-size: 48px; 
+            font-weight: bold;
+            color: var(--text-color);
+            margin-bottom: 20px;
+        }
+        .university-select {
+            margin-bottom: 20px;
+        }
+        select {
+            padding: 10px;
+            font-size: 16px;
+            background-color: var(--input-bg);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+        }
+        .buttons {
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: var(--button-bg);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: var(--button-hover);
+        }
+        .login-container, .parent-container {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 20px;
+            width: 100%;
+            height: 100vh;
+            background: var(--container-bg);
+            border-radius: 0;
+            box-shadow: none;
+            color: var(--text-color);
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            background-image: url('srm-campus-bg.jpg');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+        .login-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.35);
+            z-index: 0;
+            pointer-events: none;
+        }
+        .login-container > * {
+            position: relative;
+            z-index: 1;
+        }
+        input {
+            padding: 10px;
+            font-size: 16px;
+            width: 200px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            background-color: var(--input-bg);
+            color: var(--text-color);
+        }
+        .map-container {
+            display: none;
+            width: 100%;
+            height: 100vh;
+            position: relative;
+            background-color: var(--bg-color);
+        }
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+        .search-bar {
+            position: absolute;
+            top: 10px;
+            left: 60px;
+            right: 120px;
+            z-index: 1000;
+            display: flex;
+            gap: 10px;
+        }
+        .search-bar input {
+            flex: 1;
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            background-color: var(--input-bg);
+            color: var(--text-color);
+        }
+        .search-bar button {
+            padding: 10px 15px;
+            font-size: 16px;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .search-bar button:hover {
+            background-color: #218838;
+        }
+        .search-bar button#route-btn {
+            background-color: #ff9800;
+            padding: 10px 15px;
+            font-size: 16px;
+        }
+        .search-bar button#route-btn:hover {
+            background-color: #e68900;
+        }
+        .route-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background-color: var(--container-bg);
+            padding: 15px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+            z-index: 1000;
+            display: none;
+            min-width: 280px;
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            transition: all 0.3s ease;
+        }
+        .route-panel.open {
+            display: block;
+            animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp {
+            from {
+                transform: translateY(30px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        .route-panel h3 {
+            margin: 0 0 10px 0;
+            font-size: 18px;
+        }
+        .route-panel .location-display {
+            padding: 10px;
+            margin: 8px 0;
+            background-color: var(--input-bg);
+            border-radius: 4px;
+            border-left: 4px solid #ff9800;
+            min-height: 20px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .route-panel .location-display:hover {
+            background-color: var(--border-color);
+        }
+        .route-panel .location-display.selected {
+            border-left-color: #4caf50;
+            background-color: rgba(76, 175, 80, 0.1);
+        }
+        .route-panel select {
+            width: 100%;
+            margin: 10px 0;
+            padding: 8px;
+        }
+        .route-panel button {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .route-panel button:active {
+            transform: scale(0.98);
+        }
+        .route-instructions {
+            font-size: 12px;
+            color: #999;
+            margin: 10px 0 0 0;
+            padding-top: 10px;
+            border-top: 1px solid var(--border-color);
+        }
+        .leaflet-routing-container {
+            background-color: var(--container-bg) !important;
+            color: var(--text-color) !important;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+        .marker-pulse {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes routeAnimation {
+            0% {
+                stroke-dashoffset: 100;
+                opacity: 0;
+            }
+            100% {
+                stroke-dashoffset: 0;
+                opacity: 1;
+            }
+        }
+        .menu-icon {
+            position: absolute;
+            top: 10px;
+            left: auto;
+            right: 10px;
+            font-size: 24px;
+            cursor: pointer;
+            background-color: var(--input-bg);
+            color: var(--text-color);
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+        .sidebar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 250px;
+            height: 100%;
+            background-color: var(--container-bg);
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+            padding: 20px;
+            z-index: 1001;
+            transition: transform 0.3s ease;
+            visibility: hidden;
+            transform: translateX(-100%);
+            color: var(--text-color);
+        }
+        .sidebar.open {
+            visibility: visible;
+            transform: translateX(0);
+        }
+        .sidebar ul {
+            list-style: none;
+            padding: 0;
+        }
+        .sidebar li {
+            margin-bottom: 10px;
+        }
+        .sidebar a {
+            text-decoration: none;
+            color: var(--text-color);
+            font-size: 18px;
+        }
+        .sidebar a:hover {
+            color: #007bff;
+        }
+        .loading {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            color: #007bff;
+        }
+        .parent-options {
+            list-style: none;
+            padding: 0;
+        }
+        .parent-options li {
+            margin: 10px 0;
+        }
+        .back-btn {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background-color: transparent;
+            color: var(--text-color);
+            border: 2px solid var(--border-color);
+            padding: 12px 16px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            z-index: 1000;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        .back-btn:hover {
+            background-color: var(--button-bg);
+            border-color: var(--button-bg);
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        .back-btn:active {
+            transform: scale(0.95);
+        }
+        #opening-page {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .login-container, .parent-container, .map-container {
+            position: relative;
+        }
+
+        /* admin UI removed */
+    </style>
+</head>
+<body>
+    <div id="opening-page">
+        <span class="snowpetal">❄</span>
+        <span class="snowpetal">✦</span>
+        <span class="snowpetal">❄</span>
+        <span class="snowpetal">✦</span>
+        <span class="snowpetal">❄</span>
+        <span class="snowpetal">✦</span>
+        <span class="snowpetal">❄</span>
+        <span class="snowpetal">✦</span>
+        <span class="snowpetal">❄</span>
+        <span class="snowpetal">✦</span>
+        <div class="logo">University Navigator</div>
+        <div class="university-select">
+            <label for="university">Select University:</label>
+            <select id="university">
+                <option value="">Choose...</option>
+                <option value="srm">SRM University AP</option>
+                <option value="vit">VIT AP University</option>
+                <option value="amrita">Amrita Vishwa Vidyapeetham</option>
+            </select>
+        </div>
+        <div class="buttons" id="continue-buttons">
+            <button id="student-btn">Continue as Student</button>
+            <button id="parent-btn">Continue as Guest</button>
+            <button id="admin-btn">Continue as Admin</button>
+        </div>
+    </div>
+
+    <div class="login-container" id="login-container">
+        <button class="back-btn" id="login-back-top" title="Go Back"><i class="fas fa-arrow-left"></i></button>
+        <h2>Student Login</h2>
+        <label for="reg-number">University Registration Number:</label>
+        <input type="text" id="reg-number" placeholder="Enter Registration Number (any format)">
+        <button id="login-btn">Login</button>
+        <button id="login-back-btn">Back</button>
+        <div class="loading" id="loading">Logging in...</div>
+    </div>
+
+    <div class="login-container" id="admin-container" style="display:none;">
+        <button class="back-btn" id="admin-back-top" title="Go Back"><i class="fas fa-arrow-left"></i></button>
+        <h2>Admin Login</h2>
+        <label for="admin-loginid">Admin Login ID:</label>
+        <input type="text" id="admin-loginid" placeholder="Enter admin login id">
+        <label for="admin-password">Admin Password:</label>
+        <input type="password" id="admin-password" placeholder="Enter admin password">
+        <button id="admin-login-btn">Login as Admin</button>
+        <button id="admin-back-btn">Back</button>
+        <div class="loading" id="admin-loading" style="display:none;">Authenticating...</div>
+        <p style="margin-top:10px;">Admin Dashboard: manage users, view campus telemetry, and quick links.</p>
+    </div>
+
+    <div class="parent-container" id="parent-container">
+        <button class="back-btn" id="parent-back-top" title="Go Back"><i class="fas fa-arrow-left"></i></button>
+        <h2>Guest Access</h2>
+        <p>Accessing campus map...</p>
+        <button id="parent-back-btn">Back</button>
+    </div>
+
+    <div class="map-container" id="map-container">
+        <button class="back-btn" id="map-back-btn" title="Go Back"><i class="fas fa-arrow-left"></i></button>
+        <div class="menu-icon" id="menu-icon"><i class="fas fa-bars"></i></div>
+        <div class="search-bar">
+            <input type="text" id="search-input" placeholder="Search for places on campus...">
+            <button id="search-btn"><i class="fas fa-search"></i></button>
+            <button id="route-btn" title="Get Route"><i class="fas fa-directions"></i></button>
+        </div>
+        <div class="sidebar" id="sidebar">
+            <ul>
+                <!-- Sidebar content will be dynamically set -->
+            </ul>
+        </div>
+        <div class="route-panel" id="route-panel">
+            <h3>📍 Get Route</h3>
+            <div class="location-display" id="start-display">Click to select start point</div>
+            <div class="location-display" id="end-display">Click to select end point</div>
+            <button id="show-route-btn" style="background-color: #ff9800; color: white;">Show Route</button>
+            <button id="clear-route-btn" style="background-color: #f44336; color: white;">Clear</button>
+            <div class="route-instructions">💡 Or click on map markers to select points</div>
+        </div>
+        <!-- admin panel removed -->
+        <div id="map"></div>
+    </div>
+
+    <script>
+        let selectedUniversity = '';
+        let map;
+        let routingControl = null;
+        let selectedStartPoint = null;
+        let selectedEndPoint = null;
+        let locations = [
+            { name: 'Gate NO:3', lat: 16.464325, lng: 80.508663 },
+            { name: 'Main gate', lat: 16.459747, lng: 80.507052 },
+            { name: 'CV Raman Block', lat: 16.462062, lng: 80.505788 },
+            { name: 'SR Block', lat: 16.463018, lng: 80.506762 },
+            { name: 'Ganga Hostel', lat: 16.463864, lng: 80.506693 },
+            { name: 'Vedavathi Hostel', lat: 16.463963, lng: 80.506681 },
+            { name: 'V Block', lat: 16.464587, lng: 80.507974 },
+            { name: 'HOMI J BABA Block', lat: 16.464583, lng: 80.508083 },
+            { name: 'JC Bose Block', lat: 16.464249, lng: 80.507879 }
+        ];
+
+        // localStorage helpers for location persistence
+        function saveLocations() {
+            localStorage.setItem('srmLocations', JSON.stringify(locations));
+        }
+
+        function loadLocations() {
+            const saved = localStorage.getItem('srmLocations');
+            if (saved) {
+                locations = JSON.parse(saved);
+            }
+        }
+
+        // Calculate distance between two coordinates in km (Haversine formula)
+        function getDistanceInKm(lat1, lon1, lat2, lon2) {
+            const R = 6371; // Earth's radius in km
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return R * c;
+        }
+
+        // Check if user is within 1km of SRM campus
+        function checkStudentLocation(callback) {
+            if ('geolocation' in navigator) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const userLat = position.coords.latitude;
+                        const userLon = position.coords.longitude;
+                        const campusLat = 16.462;
+                        const campusLon = 80.507;
+                        const distance = getDistanceInKm(userLat, userLon, campusLat, campusLon);
+                        if (distance <= 1) {
+                            callback(true);
+                        } else {
+                            callback(false, distance.toFixed(2));
+                        }
+                    },
+                    (error) => {
+                        alert('Unable to access your location. Please enable location services.');
+                        callback(false);
+                    }
+                );
+            } else {
+                alert('Geolocation not supported. Please use a modern browser.');
+                callback(false);
+            }
+        }
+
+        // localStorage helpers for admin credentials
+        function getAdmins() {
+            const saved = localStorage.getItem('srmAdmins');
+            if (saved) {
+                return JSON.parse(saved);
+            }
+            // Return default admin
+            return [{ id: 'AP24110010378', password: '17092006' }];
+        }
+
+        function saveAdmins(admins) {
+            localStorage.setItem('srmAdmins', JSON.stringify(admins));
+        }
+
+        // localStorage helpers for blocks
+        function getBlocks() {
+            const saved = localStorage.getItem('srmBlocks');
+            if (saved) {
+                return JSON.parse(saved);
+            }
+            // Default blocks
+            return ['CV Raman Block', 'SR Block', 'V Block', 'HOMI J BABA Block', 'JC Bose Block', 'Admin Block', 'Other'];
+        }
+
+        function saveBlocks(blocks) {
+            localStorage.setItem('srmBlocks', JSON.stringify(blocks));
+        }
+
+        // localStorage helpers for user access
+        function getUserAccess() {
+            const saved = localStorage.getItem('srmUserAccess');
+            if (saved) {
+                return JSON.parse(saved);
+            }
+            return [];
+        }
+
+        function saveUserAccess(access) {
+            localStorage.setItem('srmUserAccess', JSON.stringify(access));
+        }
+
+        // Theme selection popup on load
+        window.addEventListener('load', () => {
+            const isDark = confirm('Choose theme: OK for Dark Theme, Cancel for Light Theme');
+            if (!isDark) {
+                document.body.classList.add('light-theme');
+            }
+        });
+
+        const universitySelect = document.getElementById('university');
+        const continueButtons = document.getElementById('continue-buttons');
+        const openingPage = document.getElementById('opening-page');
+        const loginContainer = document.getElementById('login-container');
+        const parentContainer = document.getElementById('parent-container');
+        const mapContainer = document.getElementById('map-container');
+        const menuIcon = document.getElementById('menu-icon');
+        const sidebar = document.getElementById('sidebar');
+        const studentBtn = document.getElementById('student-btn');
+        const parentBtn = document.getElementById('parent-btn');
+        const loginBtn = document.getElementById('login-btn');
+        const loginBackBtn = document.getElementById('login-back-btn');
+        const parentBackBtn = document.getElementById('parent-back-btn');
+        const regNumberInput = document.getElementById('reg-number');
+        const searchInput = document.getElementById('search-input');
+        const searchBtn = document.getElementById('search-btn');
+        const loading = document.getElementById('loading');
+        const routeBtn = document.getElementById('route-btn');
+        const routePanel = document.getElementById('route-panel');
+        const startDisplay = document.getElementById('start-display');
+        const endDisplay = document.getElementById('end-display');
+        const showRouteBtn = document.getElementById('show-route-btn');
+        const clearRouteBtn = document.getElementById('clear-route-btn');
+        let markers = {};
+        let isAdmin = false;
+        let isGuest = false;
+        // admin UI elements
+        const adminBtn = document.getElementById('admin-btn');
+        const adminContainer = document.getElementById('admin-container');
+        const adminLoginIdInput = document.getElementById('admin-loginid');
+        const adminPasswordInput = document.getElementById('admin-password');
+        const adminLoginBtn = document.getElementById('admin-login-btn');
+        const adminBackBtn = document.getElementById('admin-back-btn');
+        const adminBackTopBtn = document.getElementById('admin-back-top');
+        
+        // Back button elements
+        const loginBackTopBtn = document.getElementById('login-back-top');
+        const parentBackTopBtn = document.getElementById('parent-back-top');
+        const mapBackBtn = document.getElementById('map-back-btn');
+
+        universitySelect.addEventListener('change', () => {
+            selectedUniversity = universitySelect.value;
+            if (selectedUniversity === 'srm') {
+                continueButtons.style.display = 'flex';
+            } else if (selectedUniversity === 'vit') {
+                openingPage.style.display = 'none';
+                mapContainer.style.display = 'block';
+                initMapForVIT();
+            } else if (selectedUniversity === 'amrita') {
+                openingPage.style.display = 'none';
+                mapContainer.style.display = 'block';
+                initMapForAmrita();
+            } else {
+                continueButtons.style.display = 'none';
+                alert('Only SRM University AP is currently supported.');
+            }
+        });
+
+        studentBtn.addEventListener('click', () => {
+            // ensure admin mode is disabled for student flow
+            isAdmin = false;
+            openingPage.style.display = 'none';
+            loginContainer.style.display = 'flex';
+        });
+
+        parentBtn.addEventListener('click', () => {
+            // ensure admin mode is disabled for guest flow
+            isAdmin = false;
+            isGuest = true;
+            openingPage.style.display = 'none';
+            parentContainer.style.display = 'flex';
+            setTimeout(() => {
+                parentContainer.style.display = 'none';
+                mapContainer.style.display = 'block';
+                initMap();
+            }, 500);
+        });
+
+        adminBtn.addEventListener('click', () => {
+            openingPage.style.display = 'none';
+            adminContainer.style.display = 'flex';
+        });
+
+        loginBtn.addEventListener('click', () => {
+            const regNumber = regNumberInput.value.trim();
+            if (!regNumber) {
+                alert('Please enter a valid registration number.');
+                return;
+            }
+            loading.style.display = 'block';
+            loading.textContent = 'Checking location...';
+            
+            checkStudentLocation((isWithinRange, distance) => {
+                if (isWithinRange) {
+                    loading.textContent = 'Logging in...';
+                    setTimeout(() => {
+                        loading.style.display = 'none';
+                        loading.textContent = 'Logging in...';
+                        loginContainer.style.display = 'none';
+                        // ensure admin mode is disabled for student login
+                        isAdmin = false;
+                        mapContainer.style.display = 'block';
+                        initMap();
+                    }, 500);
+                } else {
+                    loading.style.display = 'none';
+                    loading.textContent = 'Logging in...';
+                    alert(`You are ${distance}km away from campus. Students must be within 1km of SRM campus to access the app.`);
+                    regNumberInput.value = '';
+                }
+            });
+        });
+
+        loginBackBtn.addEventListener('click', () => {
+            loginContainer.style.display = 'none';
+            openingPage.style.display = 'flex';
+            regNumberInput.value = '';
+        });
+
+        // Professional back button for login
+        loginBackTopBtn.addEventListener('click', () => {
+            loginContainer.style.display = 'none';
+            openingPage.style.display = 'flex';
+            regNumberInput.value = '';
+        });
+
+        parentBackBtn.addEventListener('click', () => {
+            parentContainer.style.display = 'none';
+            mapContainer.style.display = 'none';
+            openingPage.style.display = 'flex';
+            isGuest = false;
+        });
+
+        // Professional back button for parent
+        parentBackTopBtn.addEventListener('click', () => {
+            parentContainer.style.display = 'none';
+            mapContainer.style.display = 'none';
+            openingPage.style.display = 'flex';
+            isGuest = false;
+        });
+
+        // Professional back button for map
+        mapBackBtn.addEventListener('click', () => {
+            if (map) map.remove();
+            mapContainer.style.display = 'none';
+            openingPage.style.display = 'flex';
+            universitySelect.value = '';
+            continueButtons.style.display = 'none';
+            selectedUniversity = '';
+            if (routingControl) {
+                map.removeControl(routingControl);
+                routingControl = null;
+            }
+            clearRoute();
+            // ensure admin UI reset as well and exit admin mode
+            isAdmin = false;
+            isGuest = false;
+            if (adminContainer) {
+                adminContainer.style.display = 'none';
+            }
+            if (adminPasswordInput) adminPasswordInput.value = '';
+            if (adminLoginIdInput) adminLoginIdInput.value = '';
+        });
+
+        // Admin login handler
+        adminLoginBtn.addEventListener('click', () => {
+            const id = adminLoginIdInput ? adminLoginIdInput.value.trim() : '';
+            const pwd = adminPasswordInput ? adminPasswordInput.value.trim() : '';
+            if (!id || !pwd) {
+                alert('Please enter both login ID and password.');
+                return;
+            }
+            // Check against stored admins
+            const admins = getAdmins();
+            const validAdmin = admins.find(a => a.id === id && a.password === pwd);
+            document.getElementById('admin-loading').style.display = 'block';
+            setTimeout(() => {
+                document.getElementById('admin-loading').style.display = 'none';
+                if (validAdmin) {
+                    isAdmin = true;
+                    adminContainer.style.display = 'none';
+                    mapContainer.style.display = 'block';
+                    initMap();
+                } else {
+                    alert('Invalid admin credentials.');
+                    if (adminPasswordInput) adminPasswordInput.value = '';
+                }
+            }, 700);
+        });
+
+        // Admin back buttons
+        adminBackBtn.addEventListener('click', () => {
+            adminContainer.style.display = 'none';
+            openingPage.style.display = 'flex';
+            if (adminPasswordInput) adminPasswordInput.value = '';
+            if (adminLoginIdInput) adminLoginIdInput.value = '';
+        });
+        adminBackTopBtn.addEventListener('click', () => {
+            adminContainer.style.display = 'none';
+            openingPage.style.display = 'flex';
+            if (adminPasswordInput) adminPasswordInput.value = '';
+            if (adminLoginIdInput) adminLoginIdInput.value = '';
+        });
+
+        // Helper function to clear route
+        function clearRoute() {
+            if (routingControl) {
+                map.removeControl(routingControl);
+                routingControl = null;
+            }
+            selectedStartPoint = null;
+            selectedEndPoint = null;
+            startDisplay.textContent = 'Click to select start point';
+            endDisplay.textContent = 'Click to select end point';
+            startDisplay.classList.remove('selected');
+            endDisplay.classList.remove('selected');
+        }
+
+        menuIcon.addEventListener('click', () => {
+            sidebar.classList.toggle('open');
+        });
+
+        document.addEventListener('click', (event) => {
+            if (!sidebar.contains(event.target) && !menuIcon.contains(event.target) && sidebar.classList.contains('open')) {
+                sidebar.classList.remove('open');
+            }
+        });
+
+        searchBtn.addEventListener('click', () => {
+            const query = searchInput.value.toLowerCase();
+            const result = locations.find(loc => loc.name.toLowerCase().includes(query));
+            if (result && map) {
+                map.setView([result.lat, result.lng], 18);
+            } else {
+                alert('Location not found. Try searching for "Gate", "Block", "Hostel", etc.');
+            }
+        });
+
+        searchInput.addEventListener('keypress', (event) => {
+            if (event.key === 'Enter') searchBtn.click();
+        });
+
+        // Route button toggle
+        routeBtn.addEventListener('click', () => {
+            routePanel.classList.toggle('open');
+        });
+
+        // Click to select start point
+        startDisplay.addEventListener('click', () => {
+            startDisplay.textContent = 'Click a marker on map...';
+            startDisplay.style.opacity = '0.6';
+            let clickListener = null;
+            clickListener = (e) => {
+                if (e.latlng) {
+                    const closest = locations.reduce((prev, curr) => {
+                        const d1 = Math.pow(prev.lat - e.latlng.lat, 2) + Math.pow(prev.lng - e.latlng.lng, 2);
+                        const d2 = Math.pow(curr.lat - e.latlng.lat, 2) + Math.pow(curr.lng - e.latlng.lng, 2);
+                        return d1 < d2 ? prev : curr;
+                    });
+                    selectedStartPoint = closest;
+                    startDisplay.textContent = `📍 ${closest.name}`;
+                    startDisplay.classList.add('selected');
+                    startDisplay.style.opacity = '1';
+                    map.off('click', clickListener);
+                }
+            };
+            map.on('click', clickListener);
+        });
+
+        // Click to select end point
+        endDisplay.addEventListener('click', () => {
+            endDisplay.textContent = 'Click a marker on map...';
+            endDisplay.style.opacity = '0.6';
+            let clickListener = null;
+            clickListener = (e) => {
+                if (e.latlng) {
+                    const closest = locations.reduce((prev, curr) => {
+                        const d1 = Math.pow(prev.lat - e.latlng.lat, 2) + Math.pow(prev.lng - e.latlng.lng, 2);
+                        const d2 = Math.pow(curr.lat - e.latlng.lat, 2) + Math.pow(curr.lng - e.latlng.lng, 2);
+                        return d1 < d2 ? prev : curr;
+                    });
+                    selectedEndPoint = closest;
+                    endDisplay.textContent = `📍 ${closest.name}`;
+                    endDisplay.classList.add('selected');
+                    endDisplay.style.opacity = '1';
+                    map.off('click', clickListener);
+                }
+            };
+            map.on('click', clickListener);
+        });
+
+        // Show route between two points
+        showRouteBtn.addEventListener('click', () => {
+            if (!selectedStartPoint || !selectedEndPoint) {
+                alert('Please select both start and end points.');
+                return;
+            }
+
+            if (selectedStartPoint.name === selectedEndPoint.name) {
+                alert('Start and end points must be different.');
+                return;
+            }
+
+            if (routingControl) {
+                map.removeControl(routingControl);
+            }
+
+            routingControl = L.Routing.control({
+                waypoints: [
+                    L.latLng(selectedStartPoint.lat, selectedStartPoint.lng),
+                    L.latLng(selectedEndPoint.lat, selectedEndPoint.lng)
+                ],
+                routeWhileDragging: true,
+                serviceUrl: 'https://router.project-osrm.org/route/v1',
+                lineOptions: {
+                    styles: [{ color: '#ff9800', opacity: 0.7, weight: 5 }]
+                }
+            }).addTo(map);
+
+            // Animate route markers
+            animateRouteMarkers();
+        });
+
+        // Clear route
+        clearRouteBtn.addEventListener('click', () => {
+            if (routingControl) {
+                map.removeControl(routingControl);
+                routingControl = null;
+            }
+            selectedStartPoint = null;
+            selectedEndPoint = null;
+            startDisplay.textContent = 'Click to select start point';
+            endDisplay.textContent = 'Click to select end point';
+            startDisplay.classList.remove('selected');
+            endDisplay.classList.remove('selected');
+        });
+
+        // Animate route markers with pulsing effect
+        function animateRouteMarkers() {
+            const allMarkers = Object.values(markers);
+            allMarkers.forEach((marker, index) => {
+                const element = marker.getElement();
+                if (element) {
+                    element.style.animation = `pulse 1.5s ease-in-out ${index * 0.1}s infinite`;
+                }
+            });
+        }
+
+        // Stop marker animations
+        function stopMarkerAnimations() {
+            Object.values(markers).forEach((marker) => {
+                const element = marker.getElement();
+                if (element) element.style.animation = 'none';
+            });
+        }
+
+        
+
+        function initMap() {
+            // Load persisted locations from localStorage
+            loadLocations();
+            
+            // Centered on SRM campus area
+            map = L.map('map').setView([16.462, 80.507], 16);
+            // Satellite tile layer
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+            }).addTo(map);
+
+            // Add markers for SRM locations with click handlers
+            // For guests: only show default locations (no faculty cabins or empty classrooms)
+            const displayLocations = isGuest 
+                ? locations.filter(loc => !loc.type || loc.type === 'Location') 
+                : locations;
+            
+            displayLocations.forEach((loc, index) => {
+                const marker = L.marker([loc.lat, loc.lng]).addTo(map).bindPopup(`<b>${loc.name}</b><br><small>${loc.type || 'Location'}</small>`);
+                marker.on('click', () => {
+                    // Quick select on marker click
+                    if (!selectedStartPoint) {
+                        selectedStartPoint = loc;
+                        startDisplay.textContent = `📍 ${loc.name}`;
+                        startDisplay.classList.add('selected');
+                    } else if (!selectedEndPoint) {
+                        selectedEndPoint = loc;
+                        endDisplay.textContent = `📍 ${loc.name}`;
+                        endDisplay.classList.add('selected');
+                    }
+                });
+                markers[loc.name] = marker;
+            });
+
+            // Update sidebar for SRM (show admin actions when admin)
+            if (isAdmin) {
+                document.querySelector('#sidebar ul').innerHTML = `
+                    <li><a href="#" onclick="startAddLocation()">➕ Add Location</a></li>
+                    <li><a href="#" onclick="startAddFacultyCabin()">🏠 Add Faculty Cabin</a></li>
+                    <li><a href="#" onclick="startAddEmptyClassroom()">🏫 Add Empty Classroom</a></li>
+                    <li><a href="#" onclick="startDeleteLocation()">🗑️ Delete Location</a></li>
+                    <li><a href="#" onclick="editLocationName()">✏️ Edit Location Name</a></li>
+                    <li><a href="#" onclick="createNewAdmin()">👨‍💼 Create New Admin</a></li>
+                    <li><a href="#" onclick="deleteAdmin()">❌ Delete Admin</a></li>
+                `;
+            } else if (!isGuest) {
+                document.querySelector('#sidebar ul').innerHTML = `
+                    <li><a href="#" onclick="getDirectionsToFacultyCabin()">🧑‍🏫 Get Directions to Faculty Cabin</a></li>
+                    <li><a href="#" onclick="getDirectionsToFoodCourt()">🍴 Get Directions to Food Court</a></li>
+                    <li><a href="#" onclick="getDirectionsToEmptyClassrooms()">🏫 Get Directions to Empty Classrooms</a></li>
+                `;
+            } else {
+                // Guest mode: hide sidebar menu
+                menuIcon.style.display = 'none';
+            }
+        }
+
+        function initMapForVIT() {
+            // Centered on VIT key location: 16.5° North, 80.5° East
+            map = L.map('map').setView([16.5, 80.5], 16);
+            // Satellite tile layer
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+            }).addTo(map);
+
+            // No markers for VIT AP (as none specified)
+            // Sidebar remains empty for VIT
+            document.querySelector('#sidebar ul').innerHTML = ``;
+        }
+
+        function initMapForAmrita() {
+            // Centered on Amrita key location: 16.456639, 80.536196
+            map = L.map('map').setView([16.456639, 80.536196], 16);
+            // Satellite tile layer
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+            }).addTo(map);
+
+            // No markers for Amrita (as none specified)
+            // Sidebar remains empty for Amrita
+            document.querySelector('#sidebar ul').innerHTML = ``;
+        }
+
+        function getDirections(name) {
+            const loc = locations.find(l => l.name === name);
+            if (loc && map) {
+                map.setView([loc.lat, loc.lng], 18);
+            } else {
+                alert('Directions not available for this location.');
+            }
+            sidebar.classList.remove('open');
+        }
+
+        function getDirectionsToFacultyCabin() {
+            alert('Get Directions to Faculty Cabin: Placeholder - Enter faculty name to navigate.');
+            sidebar.classList.remove('open');
+        }
+
+        function getDirectionsToFoodCourt() {
+            alert('Get Directions to Food Court: Placeholder - Navigate to nearest food court.');
+            sidebar.classList.remove('open');
+        }
+
+        function getDirectionsToEmptyClassrooms() {
+            alert('Get Directions to Empty Classrooms: Placeholder - Find available classrooms.');
+            sidebar.classList.remove('open');
+        }
+
+        // Admin: add location helpers
+        function startAddLocation() {
+            if (!isAdmin) {
+                alert('Only admins can add locations.');
+                return;
+            }
+            const name = prompt('Enter name for new location:');
+            if (!name) return alert('Cancelled: name required.');
+            alert('Click on the map to place the new location marker.');
+            const clickHandler = (e) => {
+                addLocationAt(e.latlng, name, 'Location');
+                map.off('click', clickHandler);
+            };
+            map.on('click', clickHandler);
+            sidebar.classList.remove('open');
+        }
+
+        function startAddFacultyCabin() {
+            if (!isAdmin) {
+                alert('Only admins can add faculty cabins.');
+                return;
+            }
+            const facultyName = prompt('Enter faculty name (e.g., Prof. John Smith):');
+            if (!facultyName) return alert('Cancelled: faculty name required.');
+            
+            const cabinNumber = prompt('Enter cabin number (e.g., 101, 205):');
+            if (!cabinNumber) return alert('Cancelled: cabin number required.');
+            
+            const blocks = getBlocks();
+            const blockChoice = prompt(`Select block:\n\n${blocks.map((b, i) => `${i + 1}. ${b}`).join('\n')}\n\nEnter number (1-${blocks.length}):`);
+            if (!blockChoice) return alert('Cancelled: block selection required.');
+            
+            const blockIndex = parseInt(blockChoice) - 1;
+            if (blockIndex < 0 || blockIndex >= blocks.length) {
+                return alert('Invalid block selection.');
+            }
+            
+            const selectedBlock = blocks[blockIndex];
+            const name = `${facultyName} (Cabin ${cabinNumber}, ${selectedBlock})`;
+            
+            alert('Click on the map to place the faculty cabin marker.');
+            const clickHandler = (e) => {
+                addLocationAt(e.latlng, name, 'Faculty Cabin');
+                map.off('click', clickHandler);
+            };
+            map.on('click', clickHandler);
+            sidebar.classList.remove('open');
+        }
+
+        function startAddEmptyClassroom() {
+            if (!isAdmin) {
+                alert('Only admins can add empty classrooms.');
+                return;
+            }
+            const classNumber = prompt('Enter classroom identifier (e.g., A-101, B-202):');
+            if (!classNumber) return alert('Cancelled: classroom identifier required.');
+
+            const floor = prompt('Enter floor number (e.g., Ground, 1, 2):');
+            if (!floor) return alert('Cancelled: floor required.');
+
+            const blocks = getBlocks();
+            const blockChoice = prompt(`Select block:\n\n${blocks.map((b, i) => `${i + 1}. ${b}`).join('\n')}\n\nEnter number (1-${blocks.length}):`);
+            if (!blockChoice) return alert('Cancelled: block selection required.');
+
+            const blockIndex = parseInt(blockChoice) - 1;
+            if (blockIndex < 0 || blockIndex >= blocks.length) {
+                return alert('Invalid block selection.');
+            }
+
+            const selectedBlock = blocks[blockIndex];
+            const name = `Class ${classNumber} (Floor ${floor}, ${selectedBlock})`;
+
+            alert('Click on the map to place the empty classroom marker.');
+            const clickHandler = (e) => {
+                addLocationAt(e.latlng, name, 'Empty Classroom');
+                map.off('click', clickHandler);
+            };
+            map.on('click', clickHandler);
+            sidebar.classList.remove('open');
+        }
+
+        function addLocationAt(latlng, name, type) {
+            const newLoc = { name: name, lat: latlng.lat, lng: latlng.lng, type: type };
+            locations.push(newLoc);
+            saveLocations();
+            
+            // Create marker with custom colors for different types
+            let markerOptions = {};
+            if (type === 'Faculty Cabin') {
+                markerOptions.icon = L.icon({
+                    iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-yellow.png',
+                    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                    iconSize: [25, 41],
+                    iconAnchor: [12, 41],
+                    popupAnchor: [1, -34],
+                    shadowSize: [41, 41]
+                });
+            } else if (type === 'Empty Classroom') {
+                markerOptions.icon = L.icon({
+                    iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+                    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                    iconSize: [25, 41],
+                    iconAnchor: [12, 41],
+                    popupAnchor: [1, -34],
+                    shadowSize: [41, 41]
+                });
+            }
+            
+            const marker = L.marker([newLoc.lat, newLoc.lng], markerOptions).addTo(map).bindPopup(`<b>${newLoc.name}</b><br><small>${newLoc.type || 'Location'}</small>`);
+            marker.on('click', () => {
+                if (!selectedStartPoint) {
+                    selectedStartPoint = newLoc;
+                    startDisplay.textContent = `📍 ${newLoc.name}`;
+                    startDisplay.classList.add('selected');
+                } else if (!selectedEndPoint) {
+                    selectedEndPoint = newLoc;
+                    endDisplay.textContent = `📍 ${newLoc.name}`;
+                    endDisplay.classList.add('selected');
+                }
+            });
+            markers[newLoc.name] = marker;
+            alert(`${type} "${name}" added.`);
+        }
+
+        function showNormalSidebar() {
+            document.querySelector('#sidebar ul').innerHTML = `
+                <li><a href="#" onclick="getDirectionsToFacultyCabin()">🧑‍🏫 Get Directions to Faculty Cabin</a></li>
+                <li><a href="#" onclick="getDirectionsToFoodCourt()">🍴 Get Directions to Food Court</a></li>
+                <li><a href="#" onclick="getDirectionsToEmptyClassrooms()">🏫 Get Directions to Empty Classrooms</a></li>
+            `;
+            sidebar.classList.remove('open');
+        }
+
+        function startDeleteLocation() {
+            if (!isAdmin) {
+                alert('Only admins can delete locations.');
+                return;
+            }
+            if (locations.length === 0) {
+                alert('No locations to delete.');
+                return;
+            }
+            const locationList = locations.map((loc, idx) => `${idx + 1}. ${loc.name}`).join('\n');
+            const choice = prompt(`Select location to delete:\n\n${locationList}\n\nEnter number (1-${locations.length}):`);
+            if (!choice) return;
+            
+            const index = parseInt(choice) - 1;
+            if (index < 0 || index >= locations.length) {
+                alert('Invalid selection.');
+                return;
+            }
+            
+            const deletedLoc = locations.splice(index, 1)[0];
+            saveLocations();
+            const marker = markers[deletedLoc.name];
+            if (marker) {
+                map.removeLayer(marker);
+                delete markers[deletedLoc.name];
+            }
+            alert(`Location "${deletedLoc.name}" deleted successfully.`);
+            sidebar.classList.remove('open');
+        }
+
+        function manageUserAccess() {
+            if (!isAdmin) {
+                alert('Only admins can manage user access.');
+                return;
+            }
+            const access = getUserAccess();
+            if (access.length === 0) {
+                alert('No users with special access granted yet.');
+                return;
+            }
+            const userList = access.map((u, idx) => `${idx + 1}. ${u.name} (ID: ${u.userId}) - Role: ${u.role}`).join('\n');
+            const action = prompt(`Current Users:\n\n${userList}\n\nEnter user number to revoke access or Cancel to go back:`);
+            if (!action) return;
+            
+            const index = parseInt(action) - 1;
+            if (index >= 0 && index < access.length) {
+                const removed = access.splice(index, 1)[0];
+                saveUserAccess(access);
+                alert(`Access revoked for "${removed.name}".`);
+            } else {
+                alert('Invalid selection.');
+            }
+            sidebar.classList.remove('open');
+        }
+
+        function createNewAdmin() {
+            if (!isAdmin) {
+                alert('Only admins can create new admins.');
+                return;
+            }
+            const adminName = prompt('Enter new admin name:');
+            if (!adminName) return alert('Cancelled: admin name required.');
+            
+            const adminId = prompt('Enter admin login ID (e.g., AP24XXXXXXXX):');
+            if (!adminId) return alert('Cancelled: admin ID required.');
+            
+            const adminPassword = prompt('Enter admin password:');
+            if (!adminPassword) return alert('Cancelled: password required.');
+            
+            const admins = getAdmins();
+            const exists = admins.some(a => a.id === adminId);
+            if (exists) {
+                alert('Admin ID already exists.');
+                return;
+            }
+            
+            admins.push({ id: adminId, password: adminPassword, name: adminName });
+            saveAdmins(admins);
+            alert(`New admin "${adminName}" created successfully!\n\nID: ${adminId}\nPassword: ${adminPassword}`);
+            sidebar.classList.remove('open');
+        }
+
+        function deleteAdmin() {
+            if (!isAdmin) {
+                alert('Only admins can delete admins.');
+                return;
+            }
+            const admins = getAdmins();
+            if (admins.length <= 1) {
+                alert('Cannot delete the last admin.');
+                return;
+            }
+            const adminList = admins.map((a, idx) => `${idx + 1}. ${a.name || a.id} (ID: ${a.id})`).join('\n');
+            const choice = prompt(`Select admin to delete:\n\n${adminList}\n\nEnter number (1-${admins.length}):`);
+            if (!choice) return;
+            
+            const index = parseInt(choice) - 1;
+            if (index < 0 || index >= admins.length) {
+                alert('Invalid selection.');
+                return;
+            }
+            
+            const deletedAdmin = admins.splice(index, 1)[0];
+            saveAdmins(admins);
+            alert(`Admin "${deletedAdmin.name || deletedAdmin.id}" deleted successfully.`);
+            sidebar.classList.remove('open');
+        }
+
+        function editBlockName() {
+            if (!isAdmin) {
+                alert('Only admins can edit block names.');
+                return;
+            }
+            const blocks = getBlocks();
+            const blockList = blocks.map((b, idx) => `${idx + 1}. ${b}`).join('\n');
+            const choice = prompt(`Select block to edit:\n\n${blockList}\n\nEnter number (1-${blocks.length}):`);
+            if (!choice) return;
+            
+            const index = parseInt(choice) - 1;
+            if (index < 0 || index >= blocks.length) {
+                alert('Invalid selection.');
+                return;
+            }
+            
+            const oldName = blocks[index];
+            const newName = prompt(`Enter new name for "${oldName}":`);
+            if (!newName) return alert('Cancelled: new name required.');
+            
+            blocks[index] = newName;
+            saveBlocks(blocks);
+            alert(`Block name changed from "${oldName}" to "${newName}".`);
+            sidebar.classList.remove('open');
+        }
+
+        function editLocationName() {
+            if (!isAdmin) {
+                alert('Only admins can edit location names.');
+                return;
+            }
+            if (locations.length === 0) {
+                alert('No locations to edit.');
+                return;
+            }
+            const locationList = locations.map((loc, idx) => `${idx + 1}. ${loc.name}`).join('\n');
+            const choice = prompt(`Select location to edit:\n\n${locationList}\n\nEnter number (1-${locations.length}):`);
+            if (!choice) return;
+            
+            const index = parseInt(choice) - 1;
+            if (index < 0 || index >= locations.length) {
+                alert('Invalid selection.');
+                return;
+            }
+            
+            const oldName = locations[index].name;
+            const newName = prompt(`Enter new name for "${oldName}":`);
+            if (!newName) return alert('Cancelled: new name required.');
+            
+            // Update location name
+            const oldMarkerKey = oldName;
+            const marker = markers[oldMarkerKey];
+            if (marker) {
+                delete markers[oldMarkerKey];
+                markers[newName] = marker;
+                marker.setPopupContent(`<b>${newName}</b><br><small>${locations[index].type || 'Location'}</small>`);
+            }
+            
+            locations[index].name = newName;
+            saveLocations();
+            alert(`Location name changed from "${oldName}" to "${newName}".`);
+            sidebar.classList.remove('open');
+        }
+
+        function viewSchedule() { alert('Student Schedule: Mon-Fri 9AM-5PM classes. (Placeholder)'); }
+        function trackLocation() { alert('Student is at Classroom A. (Placeholder)'); }
+        function contactFaculty() { alert('Faculty contact: faculty@srmap.edu.in (Placeholder)'); }
+        function showAbout() { alert('University Navigator v1.0 - A demo app for campus navigation. Built with Leaflet.'); sidebar.classList.remove('open'); }
+    </script>
+</body>
+</html>
